@@ -1,7 +1,10 @@
 ![Inkslab](inkslab.jpg 'Logo')
 
+# Inkslab
+
 ![GitHub](https://img.shields.io/github/license/tinylit/inkslab.svg)
 ![language](https://img.shields.io/github/languages/top/tinylit/inkslab.svg)
+[![.NET](https://img.shields.io/badge/.NET-Standard%202.1%20%7C%206.0%20%7C%208.0%20%7C%2010.0-purple.svg)](Directory.Build.props)
 ![codeSize](https://img.shields.io/github/languages/code-size/tinylit/inkslab.svg)
 ![AppVeyor](https://img.shields.io/appveyor/build/tinylit/inkslab)
 ![AppVeyor tests](https://img.shields.io/appveyor/tests/tinylit/inkslab)
@@ -24,11 +27,13 @@ Keywords: lightweight framework, DI, mapping, JSON, config, HTTP, snowflake, ext
 
 ### 核心特性
 
-- **统一 API 设计**：所有模块遵循 `接口契约 + 默认实现 + 单例池注册` 的一致模式。
-- **自动启动**：[`XStartup`](src/Inkslab/XStartup.cs) 扫描并按 `Code`/`Weight` 顺序执行所有 [`IStartup`](src/Inkslab/IStartup.cs)。
+- **两套装配机制**：Config、Json、Map 的默认实现通过 `SingletonPools` 注册；DI 模块配置应用的 `IServiceCollection`，Net 提供可直接调用或注入的请求工厂。
+- **启动项选择**：[`XStartup`](src/Inkslab/XStartup.cs) 发现 [`IStartup`](src/Inkslab/IStartup.cs)，按 `Code` 升序处理，每组默认执行尚未启动的最高 `Weight` 项。
 - **语法糖扩展**：字符串、集合、日期、枚举、类型、反射、加密等扩展方法位于 [src/Inkslab/Extentions](src/Inkslab/Extentions)。
 - **多框架支持**：`net461` / `netstandard2.1` / `net6.0` / `net8.0` / `net10.0`。
-- **零侵入替换**：任何默认实现都可以通过 `SingletonPools.TryAdd<TService, TImplementation>()` 在启动前替换。
+- **可替换的框架门面**：注册自定义实现后，调用方仍使用原门面。不确定注册顺序时，使用优先级高于模块默认映射的工厂或实例重载。
+
+**阅读路径**：[选择模块](#模块选择指南) → [安装与启动](#快速入门) → [单例池与核心工具](#核心-api-速览)；修改源码时参阅[仓库开发指南](CLAUDE.md)。
 
 ---
 
@@ -49,27 +54,27 @@ inkslab/
 
 ### 模块选择指南
 
-> **AI 使用提示**：根据下表"适用场景"一列匹配需求，点击"详细文档"链接获取完整 API 参考。`Inkslab`（核心包）是所有模块的共同依赖，始终需要引用。下表仅列出可通过 NuGet 引用的 6 个包，源码仓库中的 `tests/` 不在其中。
+> **选择提示**：先按适用场景选择模块，再到下方“NuGet 包一览”中的文档链接查看完整 API。`Inkslab` 是所有模块的核心依赖；下表仅列出可通过 NuGet 引用的 6 个包，不包含 `tests/`。
 
-| 包名 | 适用场景 | 核心 API | 详细文档 |
-|------|---------|---------|---------|
-| `Inkslab` | 单例池注册/获取、框架启动协调、雪花算法主键生成、LRU/LFU 有界缓存、异步锁、字符串/集合/日期/加密扩展方法、模板格式化（StringSugar）、XML 序列化、正则常量 | `SingletonPools`、`XStartup`、`KeyGen`、`Lru<K,V>`、`Lfu<K,V>`、`AsynchronousLock` | 本文 |
-| `Inkslab.Config` | 读取配置文件（`appsettings.json` / `app.config`）；强类型对象绑定；热更新监听 | `"key".Config<T>()`、`IConfigHelper`、`ConfigHelper` | [Inkslab.Config.md](./Inkslab.Config.md) |
-| `Inkslab.Json` | JSON 序列化与反序列化；命名风格转换（camelCase / snake_case）；匿名类型反序列化；属性忽略（`[Ignore]`）；键名覆盖（`[JsonProperty]`） | `JsonHelper.ToJson()`、`JsonHelper.Json<T>()` | [Inkslab.Json.md](./Inkslab.Json.md) |
-| `Inkslab.Map` | 不同类型对象互转（Entity ↔ DTO）；集合/字典映射；深拷贝；构造函数映射；自定义字段改名/忽略/常量 | `Mapper.Map<T>()`、`MapperInstance`、`Profile` | [Inkslab.Map.md](./Inkslab.Map.md) |
-| `Inkslab.DI` | 向 `IServiceCollection` 自动注册服务（按 `[Singleton]`/`[Scoped]`/`[Transient]` 特性或 `IConfigureServices` 约定），取代手动 `AddSingleton`/`AddScoped` 等调用 | `.DependencyInjection(options).SeekAssemblies().ConfigureByDefined().ConfigureByAuto()` | [Inkslab.DI.md](./Inkslab.DI.md) |
-| `Inkslab.Net` | 发送 HTTP/REST 请求；链式设置请求头、Query 参数、请求体（JSON/XML/Form/multipart）；响应反序列化；条件重试；数据验证；流下载 | `IRequestFactory.CreateRequestable(url)`、`.JsonCast<T>()`、`.When().ThenAsync()` | [Inkslab.Net.md](./Inkslab.Net.md) |
+| 包名 | 适用场景 | 核心 API |
+|------|---------|---------|
+| `Inkslab` | 单例池注册/获取、框架启动协调、雪花算法主键生成、LRU/LFU 有界缓存、异步锁、字符串/集合/日期/加密扩展方法、模板格式化（StringSugar）、XML 序列化、正则常量 | `SingletonPools`、`XStartup`、`KeyGen`、`Lru<K,V>`、`Lfu<K,V>`、`AsynchronousLock` |
+| `Inkslab.Config` | 读取配置文件（`appsettings.json` / `app.config`）；强类型对象绑定；热更新监听 | `"key".Config<T>()`、`IConfigHelper`、`ConfigHelper` |
+| `Inkslab.Json` | JSON 序列化与反序列化；命名风格转换（camelCase / snake_case）；匿名类型反序列化；属性忽略（`[Ignore]`）；键名覆盖（`[JsonProperty]`） | `JsonHelper.ToJson()`、`JsonHelper.Json<T>()` |
+| `Inkslab.Map` | 不同类型对象互转（Entity ↔ DTO）；集合/字典映射；深拷贝；构造函数映射；自定义字段改名/忽略/常量 | `Mapper.Map<T>()`、`MapperInstance`、`Profile` |
+| `Inkslab.DI` | 向 `IServiceCollection` 自动注册服务（按 `[Singleton]`/`[Scoped]`/`[Transient]` 特性或 `IConfigureServices` 约定），取代手动 `AddSingleton`/`AddScoped` 等调用 | `.DependencyInjection(options).SeekAssemblies().ConfigureByDefined().ConfigureByAuto()` |
+| `Inkslab.Net` | 发送 HTTP/REST 请求；链式设置请求头、Query 参数、请求体（JSON/XML/Form/multipart）；响应反序列化；条件重试；数据验证；流下载 | `IRequestFactory.CreateRequestable(url)`、`.JsonCast<T>()`、`.When().ThenAsync()` |
 
 ## NuGet 包一览
 
-| 包 | 版本 | 下载 | 文档 | 用途 |
-| --- | --- | --- | --- | --- |
-| `Inkslab` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.svg)](https://www.nuget.org/packages/Inkslab/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab) | 本文 | 核心基础设施 |
-| `Inkslab.Config` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Config.svg)](https://www.nuget.org/packages/Inkslab.Config/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Config) | [Inkslab.Config.md](./Inkslab.Config.md) | 配置文件读取 |
-| `Inkslab.Json` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Json.svg)](https://www.nuget.org/packages/Inkslab.Json/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Json) | [Inkslab.Json.md](./Inkslab.Json.md) | JSON 序列化 |
-| `Inkslab.Map` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Map.svg)](https://www.nuget.org/packages/Inkslab.Map/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Map) | [Inkslab.Map.md](./Inkslab.Map.md) | 对象映射 |
-| `Inkslab.DI` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.DI.svg)](https://www.nuget.org/packages/Inkslab.DI/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.DI) | [Inkslab.DI.md](./Inkslab.DI.md) | 依赖注入扩展 |
-| `Inkslab.Net` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Net.svg)](https://www.nuget.org/packages/Inkslab.Net/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Net) | [Inkslab.Net.md](./Inkslab.Net.md) | HTTP 请求 |
+| 包 | 版本 | 下载 | 文档 |
+| --- | --- | --- | --- |
+| `Inkslab` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.svg)](https://www.nuget.org/packages/Inkslab/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab) | 本文 |
+| `Inkslab.Config` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Config.svg)](https://www.nuget.org/packages/Inkslab.Config/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Config) | [Inkslab.Config.md](./Inkslab.Config.md) |
+| `Inkslab.Json` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Json.svg)](https://www.nuget.org/packages/Inkslab.Json/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Json) | [Inkslab.Json.md](./Inkslab.Json.md) |
+| `Inkslab.Map` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Map.svg)](https://www.nuget.org/packages/Inkslab.Map/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Map) | [Inkslab.Map.md](./Inkslab.Map.md) |
+| `Inkslab.DI` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.DI.svg)](https://www.nuget.org/packages/Inkslab.DI/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.DI) | [Inkslab.DI.md](./Inkslab.DI.md) |
+| `Inkslab.Net` | [![Nuget](https://img.shields.io/nuget/v/Inkslab.Net.svg)](https://www.nuget.org/packages/Inkslab.Net/) | ![Nuget](https://img.shields.io/nuget/dt/Inkslab.Net) | [Inkslab.Net.md](./Inkslab.Net.md) |
 
 ---
 
@@ -83,7 +88,7 @@ dotnet add package Inkslab
 
 ### 2. 启动框架
 
-框架使用 `XStartup` 发现并执行所有 `IStartup`（含其它 Inkslab.* 包的默认注册）。
+在首次使用 Config、Json 或 Map 的门面前调用 `XStartup.DoStartup()`，让扫描范围内的模块启动项注册默认实现。
 
 ```csharp
 using Inkslab;
@@ -104,7 +109,7 @@ new XStartup(new[] { typeof(Program).Assembly });
 
 ### 3. 按需引入实现包
 
-仅添加 `Inkslab` 不会带入 JSON/Map/Net/Config 实现。按需引用即可；引用后无需任何代码，`XStartup` 会自动注册默认实现到单例池。
+仅添加 `Inkslab` 不会带入这些实现。Config、Json、Map 需要先运行上面的启动代码；DI 和 Net 的入口见各自模块文档。
 
 ```bash
 dotnet add package Inkslab.Json      # 注册 IJsonHelper
@@ -120,25 +125,34 @@ dotnet add package Inkslab.DI        # 为 IServiceCollection 提供自动装配
 
 ### 单例池 [`SingletonPools`](src/Inkslab/SingletonPools.cs)
 
-所有服务契约的统一注册与获取入口。
+`SingletonPools` 是核心包内按服务类型管理实例的静态注册表，不是 `IServiceCollection` 的替代品。它为框架门面（如 `JsonHelper`、`Mapper`）和模块启动项提供统一的默认实现注册与延迟获取机制；同一服务类型通常只创建并缓存一个实例。
+
+注册应在首次获取服务或执行 `XStartup.DoStartup()` 前完成。`TryAdd` 返回 `true` 表示该注册已被接受，`false` 表示当前注册没有取代已有实例/更高优先级注册；如果服务已实例化，后续注册不会替换该实例。实现应为可实例化的具体类，构造函数依赖也必须能由单例池解析，或具有可选默认值。
 
 ```csharp
-// 注册（返回 false 代表已注册）
-SingletonPools.TryAdd<IJsonHelper, CustomJsonHelper>();
-SingletonPools.TryAdd<IMyService>(new MyServiceImpl());
-SingletonPools.TryAdd<IMyService>(() => new MyServiceImpl());
+// 三种注册方式示例；同一服务按需选择一种
+SingletonPools.TryAdd<IMyService, MyServiceImpl>();
+SingletonPools.TryAdd<IAppSettings>(new AppSettings());
+SingletonPools.TryAdd<IJsonHelper>(() => new CustomJsonHelper());
 
 // 获取
 var json = SingletonPools.Singleton<IJsonHelper>();
 ```
 
-| 方法 | 说明 |
+| API | 行为 |
 | --- | --- |
-| `TryAdd<TService>()` | 注册无参默认实现 |
-| `TryAdd<TService>(TService instance)` | 注册已有实例 |
-| `TryAdd<TService>(Func<TService> factory)` | 注册工厂 |
-| `TryAdd<TService, TImplementation>()` | 注册契约-实现映射 |
-| `Singleton<TService>()` | 获取单例，未注册时按约定创建 |
+| `TryAdd<TService>()` | 将服务自身作为默认实现注册；要求具体类型 |
+| `TryAdd<TService>(instance)` | 注册现有实例，优先级最高；不接受 `null` |
+| `TryAdd<TService>(factory)` | 注册延迟工厂；工厂首次取用时执行，返回 `null` 会抛出异常 |
+| `TryAdd<TService, TImplementation>()` | 注册服务-实现映射；实现首次取用时构造 |
+| `Singleton<TService>()` | 获取已注册的单例；未注册接口/抽象类时抛出 `NotSupportedException`，未注册具体类会尝试自动构造 |
+| `Singleton<TService, TImplementation>()` | 获取已注册实现，若无则使用指定实现 |
+
+### 注册优先级与构造
+
+注册优先级从低到高为：自动构造（`Lowest`）→ 默认映射（`Normal`）→ 工厂（`Delegation`）→ 现有实例（`Designation`）。低优先级注册不能覆盖已接受的高优先级注册；同优先级后续注册可更新尚未创建的工厂。服务一旦实例化，实例固定，不会被替换。
+
+实例按需创建并缓存。候选构造函数优先考虑公开构造函数，再按参数数量和已注册参数评分；未解析到的可选参数使用默认值。缺少必需依赖会导致初始化失败，`NotSupportedException` 可能被静态初始化异常包装。双泛型获取重载的备用实现按服务与实现组合缓存，不会自动注册为该服务的全局映射。需要作用域或容器管理释放时，请使用 `Microsoft.Extensions.DependencyInjection`。
 
 ### 启动项契约 [`IStartup`](src/Inkslab/IStartup.cs)
 
@@ -151,7 +165,7 @@ public interface IStartup
 }
 ```
 
-实现此接口 + 放入被扫描的程序集即可自动被 `XStartup` 执行。
+实现此接口并将类型纳入扫描范围后，`XStartup` 才能发现它。已执行的启动类型会在后续调用中过滤；不要依赖重复启动来替换已解析的服务。
 
 ### 主键生成 [`KeyGen`](src/Inkslab/KeyGen.cs)
 
@@ -402,13 +416,13 @@ var    dto    = Mapper.Map<UserDto>(user);
 
 ## 替换默认实现
 
-任何 `IXxxHelper` 都可在启动前通过 `SingletonPools.TryAdd` 替换：
+对由 `SingletonPools` 解析的契约，使用工厂重载可在启动前注册自定义实现，同时避免被同服务的默认类型映射覆盖：
 
 ```csharp
 public class MyJsonHelper : IJsonHelper { /* ... */ }
 
-// 必须在 XStartup.DoStartup() 之前调用
-SingletonPools.TryAdd<IJsonHelper, MyJsonHelper>();
+// 在启动和首次访问 JsonHelper 前注册
+SingletonPools.TryAdd<IJsonHelper>(() => new MyJsonHelper());
 
 using var startup = new XStartup();
 startup.DoStartup();
@@ -422,7 +436,6 @@ startup.DoStartup();
 - **兼容性验证**：六个库均保留 net461/netstandard2.1/net6.0/net8.0，并新增 net10.0；单元测试覆盖 net6.0/net8.0/net10.0。DI Web 示例的 net6.0 仅用于兼容性验证，单独关闭该示例的 EOL 构建提示；.NET 6 本身已结束支持。
 - **版本管理**：[`Directory.Build.props`](Directory.Build.props) 统一 `Version=2.0.0`、按目标固定 C# 9/10/12/14（net10.0 使用 C# 14）、`TreatWarningsAsErrors=true`、`GenerateDocumentationFile=true`。
 - **打包**：[`build.ps1`](build.ps1) 对 6 个包逐个 `dotnet pack --configuration Release` 到 `.nupkgs/`。
-- **CI**：[`appveyor.yml`](appveyor.yml)，`main` 分支自动发布到 NuGet。
 
 ---
 

@@ -1,4 +1,6 @@
-![Inkslab](inkslab.jpg 'Logo')
+# Inkslab.Json：JSON 序列化
+
+[框架总览](README.md) · [快速入门](#快速入门) · [命名风格](#命名风格) · [自定义实现](#自定义实现)
 
 <!-- AI-META
 Package: Inkslab.Json
@@ -31,7 +33,7 @@ Keywords: JSON, serialization, Newtonsoft, naming, camelCase, snake_case, anonym
 dotnet add package Inkslab.Json
 ```
 
-安装后由 [`JStartup`](src/Inkslab.Json/JStartup.cs) 自动注册 `IJsonHelper` 默认实现。
+首次使用 `JsonHelper` 前运行 [`XStartup.DoStartup()`](README.md#快速入门)，并确保扫描范围包含 [`JStartup`](src/Inkslab.Json/JStartup.cs)。调用链为 `JsonHelper` → `SingletonPools` → `IJsonHelper` 默认实现。
 
 ---
 
@@ -147,7 +149,8 @@ public class MyJsonHelper : IJsonHelper
 ### 2. 启动前注册
 
 ```csharp
-SingletonPools.TryAdd<IJsonHelper, MyJsonHelper>();
+// 使用工厂重载，使自定义实现优先于模块启动项的类型映射。
+SingletonPools.TryAdd<IJsonHelper>(() => new MyJsonHelper());
 
 using var startup = new XStartup();
 startup.DoStartup();

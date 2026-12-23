@@ -1,4 +1,6 @@
-![Inkslab](inkslab.jpg 'Logo')
+# Inkslab.DI：服务发现与自动注册
+
+[框架总览](README.md) · [快速入门](#快速入门) · [生命周期特性](#生命周期特性) · [常见问题](#常见问题)
 
 <!-- AI-META
 Package: Inkslab.DI
@@ -23,6 +25,8 @@ Keywords: dependency injection, auto-registration, convention, ServiceLifetime, 
 - **按 `IConfigureServices` 注册**：约定式手动注册点。
 - **跨平台**：同一套 API 适用于 .NET Framework / .NET Standard / .NET 6+。
 
+本模块把注册写入调用方传入的 `IServiceCollection`，服务生命周期由应用的 DI 容器管理。它不依赖 `XStartup`，也不读取 `SingletonPools` 中的服务注册。
+
 ---
 
 ## 安装
@@ -35,10 +39,11 @@ dotnet add package Inkslab.DI
 
 ## 快速入门
 
-### 最小可运行样例
+### 装配示例
 
 ```csharp
 using Inkslab.DI;
+using Inkslab.DI.Options;
 using Microsoft.Extensions.DependencyInjection;
 
 var services = new ServiceCollection();
@@ -235,7 +240,8 @@ services.DependencyInjection(new DependencyInjectionOptions
 
 ## 单元测试
 
-- [tests/Inkslab.DI.Tests/](tests/Inkslab.DI.Tests/) 提供了完整的 ASP.NET Core 宿主样例，覆盖自动扫描、特性标记、`IConfigureServices` 钩子及控制器动作参数注入。
+- [Inkslab.DI.UnitTests](tests/Inkslab.DI.UnitTests/)：装配行为的单元测试。
+- [Inkslab.DI.Tests](tests/Inkslab.DI.Tests/)：ASP.NET Core 宿主样例，展示自动扫描、特性标记、`IConfigureServices` 钩子和控制器动作参数注入。
 
 ---
 

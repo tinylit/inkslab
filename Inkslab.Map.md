@@ -1,4 +1,6 @@
-![Inkslab](inkslab.jpg 'Logo')
+# Inkslab.Map：对象映射
+
+[框架总览](README.md) · [快速入门](#快速入门) · [进阶用法](#进阶用法) · [内置映射规则](#内置映射规则)
 
 <!-- AI-META
 Package: Inkslab.Map
@@ -35,7 +37,7 @@ Keywords: object mapping, mapper, DTO, profile, value resolver, deep copy, conve
 dotnet add package Inkslab.Map
 ```
 
-安装后由 [`MStartup`](src/Inkslab.Map/MStartup.cs) 自动注册 `IMapper` 默认实现。
+使用静态 `Mapper` 时，先运行 [`XStartup.DoStartup()`](README.md#快速入门)，并确保扫描范围包含 [`MStartup`](src/Inkslab.Map/MStartup.cs)。只需要局部映射规则时，可以直接创建 `MapperInstance`，先配置再映射，不必通过单例池获取映射器。
 
 ---
 
@@ -196,8 +198,8 @@ public class MyMapper : IMapper
     public object Map   (object obj, Type destinationType)  => /* ... */;
 }
 
-// 启动前替换
-SingletonPools.TryAdd<IMapper, MyMapper>();
+// 在启动和首次访问 Mapper 前注册，工厂优先于默认类型映射。
+SingletonPools.TryAdd<IMapper>(() => new MyMapper());
 ```
 
 ---

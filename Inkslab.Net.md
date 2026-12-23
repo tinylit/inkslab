@@ -1,4 +1,6 @@
-![Inkslab](inkslab.jpg 'Logo')
+# Inkslab.Net：HTTP 请求客户端
+
+[框架总览](README.md) · [安装与使用](#安装命令) · [链式接口](#链式接口族) · [流与资源所有权](#原生-stream-支持与所有权) · [实体校验](#原生实体属性校验)
 
 <!-- AI-META
 Package: Inkslab.Net
@@ -129,7 +131,7 @@ var entity = await RequestFactory.Create(url).JsonCast<ResponseDto>()
 dotnet add package Inkslab.Net
 ```
 
-Inkslab.Net 通过 DI 暴露 `IRequestFactory`，推荐与 `Inkslab.DI` 或 ASP.NET Core 自带的 `IServiceCollection` 一起使用。
+可直接通过 `RequestFactory.Create(url)` 构建请求；如需注入 `IRequestFactory`，由应用将实现注册到自己的 DI 容器。创建 HTTP 请求不要求 `XStartup`；使用默认 JSON 实现进行请求编码或响应解析时，则需按 [Inkslab.Json](Inkslab.Json.md) 的说明初始化 `IJsonHelper`。
 
 ---
 
@@ -343,7 +345,9 @@ int userId = await factory.CreateRequestable("https://api.example.com/user")
 
 ---
 
-## 全局初始化钩子 `IRequestInitialize`
+## 请求工厂初始化钩子 `IRequestInitialize`
+
+要为工厂创建的请求添加默认头，可通过 `RequestFactory(IRequestInitialize)` 传入初始化器。静态 `RequestFactory.Create` 使用内置初始化器，不从 `SingletonPools` 解析自定义实现。
 
 ```csharp
 public class AuthInitializer : IRequestInitialize
@@ -352,8 +356,7 @@ public class AuthInitializer : IRequestInitialize
         => req.AssignHeader("X-Tenant", TenantContext.Current);
 }
 
-// 注册（启动前）
-SingletonPools.TryAdd<IRequestInitialize, AuthInitializer>();
+IRequestFactory factory = new RequestFactory(new AuthInitializer());
 ```
 
 ---
@@ -370,7 +373,7 @@ SingletonPools.TryAdd<IRequestInitialize, AuthInitializer>();
 
 ## 单元测试
 
-参见 [tests/Inkslab.Net.Tests/UnitTest1.cs](tests/Inkslab.Net.Tests/UnitTest1.cs)。
+参见 [Inkslab.Net.Tests](tests/Inkslab.Net.Tests/)；历史请求头改动的背景见 [设计记录](docs/superpowers/specs/2026-06-08-assign-header-skip-validation-design.md)，以当前源码和测试为准。
 
 ---
 

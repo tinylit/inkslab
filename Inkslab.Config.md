@@ -1,4 +1,6 @@
-![Inkslab](inkslab.jpg 'Logo')
+# Inkslab.Config：强类型配置读取
+
+[框架总览](README.md) · [快速入门](#快速入门) · [键路径规则](#键路径规则) · [进阶用法](#进阶用法)
 
 <!-- AI-META
 Package: Inkslab.Config
@@ -27,11 +29,13 @@ Keywords: configuration, appsettings, strong-typed config, hot-reload, options
 dotnet add package Inkslab.Config
 ```
 
-`Inkslab.Config` 会通过 [`CStartup`](src/Inkslab.Config/CStartup.cs) 自动向 `SingletonPools` 注册 `IConfigHelper`，无需显式代码。
+首次读取前运行 [`XStartup.DoStartup()`](README.md#快速入门)，并确保扫描范围包含 [`CStartup`](src/Inkslab.Config/CStartup.cs)；它负责把真正读取配置的 `DefaultConfigHelper` 注册到单例池。若门面先初始化且没有注册实现，核心包的备用实现只会返回传入的默认值；门面不会在后续注册时重新获取实现。
 
 ---
 
 ## 快速入门
+
+以下读取示例使用非 `net461` 的冒号键路径；旧目标的格式见[键路径规则](#键路径规则)。
 
 ### 1. 读取字符串
 
@@ -156,7 +160,8 @@ public class MyConfigHelper : IConfigHelper
     public T Get<T>(string key, T defaultValue = default) { /* ... */ }
 }
 
-SingletonPools.TryAdd<IConfigHelper, MyConfigHelper>();
+// 在启动和首次读取前注册，工厂优先于默认类型映射。
+SingletonPools.TryAdd<IConfigHelper>(() => new MyConfigHelper());
 ```
 
 ---
